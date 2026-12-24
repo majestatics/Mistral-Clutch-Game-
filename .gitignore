@@ -1,0 +1,19 @@
+# Gradle
+*.iml
+.gradle/
+/local.properties
+/.gradle/
+/captures/
+.externalNativeBuild/
+.cxx/
+build/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Kotlin
+*.kt~
+
+# OS
+.DS_Store
