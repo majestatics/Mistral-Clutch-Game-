@@ -57,7 +57,6 @@ class EngineAudio {
                     .build()
             )
             .setBufferSizeInBytes(maxOf(minBuffer, SAMPLE_RATE * 2))
-            .setMode(AudioTrack.MODE_STREAM)
             .build()
         running = true
         audioTrack?.play()
@@ -65,7 +64,7 @@ class EngineAudio {
     }
 
     /** Called every frame with the latest simulation telemetry. */
-    fun update(rpm: Float, throttle: Float, stalled: Boolean, clutchEngagement: Float) {
+    fun update(rpm: Float, throttle: Float, stalled: Boolean) {
         this.rpm = rpm
         this.throttle = throttle
         this.stalled = stalled

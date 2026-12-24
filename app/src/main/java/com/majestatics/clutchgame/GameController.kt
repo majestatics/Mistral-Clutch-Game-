@@ -1,6 +1,5 @@
 package com.majestatics.clutchgame
 
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -43,7 +42,7 @@ data class UiState(
  * Called once per rendered frame from the render thread; [UiState] updates are
  * posted to the main thread for Compose.
  */
-class GameController(context: Context) {
+class GameController {
 
     val levels: List<LevelDefinition> = LevelFactory.levels
     val audio = EngineAudio()
@@ -88,8 +87,7 @@ class GameController(context: Context) {
         audio.update(
             sim.state.engineRpm,
             inputs.throttle,
-            sim.state.engineStalled,
-            sim.state.clutchEngagement
+            sim.state.engineStalled
         )
         if (evaluator.finished && !uiState.finished) audio.playClick()
         publish()

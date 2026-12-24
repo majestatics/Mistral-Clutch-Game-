@@ -13,7 +13,6 @@ import com.majestatics.clutchgame.sim.StopSign
 import com.majestatics.clutchgame.sim.TerrainProfile
 import com.majestatics.clutchgame.sim.TrafficLight
 import kotlin.math.atan
-import kotlin.math.toDegrees
 
 /**
  * Side-view 2D renderer. Draws the terrain profile, the car with rotating wheels,
@@ -129,8 +128,8 @@ class GameSurfaceView(
         canvas.drawPath(grass, grassPaint)
 
         drawRoadsideObjects(canvas, level, distance, carScreenX, scale, ::groundYAt)
-        drawCar(canvas, terrain, distance, carScreenX, scale, groundYAt)
-        drawBiteIndicator(canvas, carScreenX, height)
+        drawCar(canvas, terrain, distance, carScreenX, ::groundYAt)
+        drawBiteIndicator(canvas, carScreenX)
     }
 
     private fun drawRoadsideObjects(
@@ -213,11 +212,10 @@ class GameSurfaceView(
         terrain: TerrainProfile,
         distance: Float,
         carScreenX: Float,
-        scale: Float,
         groundYAt: (Float) -> Float
     ) {
         val groundY = groundYAt(carScreenX)
-        val angle = toDegrees(atan(terrain.gradientAt(distance))).toFloat()
+        val angle = atan(terrain.gradientAt(distance)) * 180f / Math.PI.toFloat()
         val wheelAngle = (distance / 0.30f * 180f / Math.PI.toFloat()) % 360f
 
         canvas.save()
@@ -252,7 +250,7 @@ class GameSurfaceView(
         }
     }
 
-    private fun drawBiteIndicator(canvas: Canvas, carScreenX: Float, height: Int) {
+    private fun drawBiteIndicator(canvas: Canvas, carScreenX: Float) {
         val state = controller.sim.state
         // RPM / clutch gauge strip along the top of the view.
         val barWidth = 300f
