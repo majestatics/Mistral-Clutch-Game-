@@ -252,6 +252,11 @@ class GameSurfaceView(
 
     private fun drawBiteIndicator(canvas: Canvas, carScreenX: Float) {
         val state = controller.sim.state
+        if (state.wheelSlip) {
+            textPaint.color = Color.rgb(255, 80, 80)
+            canvas.drawText("WHEELSLIP", canvas.width / 2f, 70f, textPaint)
+            textPaint.color = Color.WHITE
+        }
         // RPM / clutch gauge strip along the top of the view.
         val barWidth = 300f
         val left = carScreenX - barWidth / 2f

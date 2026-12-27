@@ -9,10 +9,13 @@ import kotlin.math.sin
 /**
  * Procedural engine sound synthesizer — no external audio assets.
  *
- * A writer thread streams 16-bit PCM into an [AudioTrack]. The engine hum is a
- * fundamental plus harmonics whose pitch follows the rpm (4-cylinder firing
- * frequency = rpm / 60 * 2), with throttle-dependent amplitude. One-shot effects:
- * stall cough, starter crank and UI click/chime.
+ * A writer thread streams 16-bit PCM into an [AudioTrack]. The engine note is built
+ * from a firing-frequency fundamental, harmonics, a low rumble and exhaust noise;
+ * pitch follows rpm and the note gets rougher under clutch load. One-shot effects:
+ * stall cough, starter crank and UI click.
+ *
+ * [stop] halts audio and releases the track (call when the app is backgrounded or
+ * the screen is locked); [start] recreates everything. Safe to call repeatedly.
  */
 class EngineAudio {
 
@@ -25,6 +28,7 @@ class EngineAudio {
     @Volatile private var rpm = 900f
     @Volatile private var throttle = 0f
     @Volatile private var stalled = false
+    @Volatile private var load = 0f
     @Volatile private var muted = false
     @Volatile private var stallTimer = 0f
     @Volatile private var starterTimer = 0f
@@ -64,10 +68,11 @@ class EngineAudio {
     }
 
     /** Called every frame with the latest simulation telemetry. */
-    fun update(rpm: Float, throttle: Float, stalled: Boolean) {
+    fun update(rpm: Float, throttle: Float, stalled: Boolean, load: Float = 0f) {
         this.rpm = rpm
         this.throttle = throttle
         this.stalled = stalled
+        this.load = load.coerceIn(0f, 1f)
     }
 
     fun playStall() {
@@ -86,7 +91,8 @@ class EngineAudio {
         muted = value
     }
 
-    fun release() {
+    /** Stops playback and releases the audio track (screen lock / background). */
+    fun stop() {
         running = false
         try {
             writer?.join(500)
@@ -101,6 +107,8 @@ class EngineAudio {
         audioTrack = null
     }
 
+    fun release() = stop()
+
     private fun writeLoop() {
         val track = audioTrack ?: return
         val pcm = ShortArray(BUFFER_SAMPLES)
@@ -113,16 +121,26 @@ class EngineAudio {
             clickTimer = (clickTimer - bufferSeconds).coerceAtLeast(0f)
             for (i in 0 until BUFFER_SAMPLES) {
                 val t = sampleIndex.toDouble() / SAMPLE_RATE
+                // 4-cylinder firing frequency, with a little rpm jitter for realism.
                 val firingFreq = ((rpm / 60f) * 2f).coerceIn(20f, 300f).toDouble()
-                phase += TWO_PI * firingFreq / SAMPLE_RATE
-                var sample = sin(phase) * 0.55 +
-                    sin(phase * 2.0) * 0.25 +
-                    sin(phase * 3.0) * 0.12 +
-                    sin(phase * 0.5) * 0.18
-                val amplitude = if (stalled) 0.04 else 0.16 + throttle * 0.30
-                sample *= amplitude.toDouble()
+                val jitter = 1.0 + (random.nextDouble() - 0.5) * 0.015
+                phase += TWO_PI * firingFreq * jitter / SAMPLE_RATE
+
+                // Fundamental + harmonics + low rumble + exhaust noise.
+                var sample = sin(phase) * 0.50 +
+                    sin(phase * 2.0) * 0.28 +
+                    sin(phase * 3.0) * 0.16 +
+                    sin(phase * 4.0) * 0.07 +
+                    sin(phase * 0.5) * 0.20 +
+                    sin(phase * 0.25) * 0.12
+                sample += (random.nextDouble() * 2.0 - 1.0) * 0.05
+
+                val amplitude = if (stalled) 0.04 else 0.14 + throttle * 0.30
+                // Clutch load drags the note down and makes it rougher.
+                val loadFactor = 1.0 - load * 0.30
+                sample *= amplitude * loadFactor
+
                 if (stalled) {
-                    // Put-put sputter of a stalled engine.
                     sample *= if (sin(t * 2.0 * Math.PI * 11.0) > 0.0) 1.0 else 0.15
                 }
                 if (stallTimer > 0f) {

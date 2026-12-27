@@ -72,7 +72,8 @@ class GameController {
         val level = levels[currentLevelIndex]
         sim = Simulator(terrain = level.terrain, startDistanceM = level.startDistanceM)
         evaluator = LevelEvaluator(level)
-        inputs = DriverInputs(clutchPedal = 1f, gear = Gear.NEUTRAL)
+        // Start each level with the brake engaged and the clutch pressed for safety.
+        inputs = DriverInputs(clutchPedal = 1f, brake = 1f, gear = Gear.NEUTRAL)
         prevStalled = false
         publish()
     }
@@ -84,10 +85,13 @@ class GameController {
         evaluator.update(sim.state, dtSeconds)
         if (sim.state.engineStalled && !prevStalled) audio.playStall()
         prevStalled = sim.state.engineStalled
+        val drivetrainLoad = (kotlin.math.abs(sim.state.clutchTorqueNm) / sim.spec.maxClutchTorqueNm +
+            if (sim.state.wheelSlip) 0.3f else 0f).coerceIn(0f, 1f)
         audio.update(
             sim.state.engineRpm,
             inputs.throttle,
-            sim.state.engineStalled
+            sim.state.engineStalled,
+            drivetrainLoad
         )
         if (evaluator.finished && !uiState.finished) audio.playClick()
         publish()

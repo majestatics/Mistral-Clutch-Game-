@@ -119,15 +119,38 @@ class Simulator @JvmOverloads constructor(
             }
         }
 
-        val driveForce = clutchTorque * ratio * spec.finalDriveRatio / spec.wheelRadiusM
-
         // Longitudinal vehicle dynamics on the current gradient.
         val theta = atan(terrain.gradientAt(state.distanceM))
         val weight = spec.massKg * spec.gravity
+        val normalForce = weight * cos(theta)
         val gravityForce = weight * sin(theta)
-        val rollingForce = spec.rollingResistanceCoeff * weight * cos(theta)
+        val rollingForce = spec.rollingResistanceCoeff * normalForce
         val dragForce = spec.aeroDragCoeff * v * kotlin.math.abs(v)
         val brakeForce = brake * spec.maxBrakeForceN
+
+        // Clutch slip: torque is being transferred while the clutch is not fully locked.
+        val clutchSlipping = clutchConnected && !state.engineStalled &&
+            engagement < 0.999f && kotlin.math.abs(clutchTorque) > 0.5f
+
+        // Tyre traction limit: demanding more force than the tyres can transmit
+        // (too much throttle in a low gear, or dumping the clutch) causes wheelspin.
+        val demandedDriveForce = clutchTorque * ratio * spec.finalDriveRatio / spec.wheelRadiusM
+        val maxTractionForce = spec.tireGripCoeff * normalForce
+        val wheelSlip = kotlin.math.abs(demandedDriveForce) > maxTractionForce &&
+            kotlin.math.abs(demandedDriveForce) > 1f
+        val driveForce = if (wheelSlip) {
+            val excessRatio = (kotlin.math.abs(demandedDriveForce) - maxTractionForce) / maxTractionForce
+            // Wheelspin makes the engine rev freely instead of accelerating the car.
+            if (!state.engineStalled) {
+                state = state.copy(
+                    engineRpm = (state.engineRpm + excessRatio * 600f * dt)
+                        .coerceAtMost(spec.maxRpm * 1.2f)
+                )
+            }
+            signOf(demandedDriveForce) * maxTractionForce
+        } else {
+            demandedDriveForce
+        }
 
         // Unified longitudinal model: rolling resistance and brakes always oppose the
         // direction of (attempted) motion; at near standstill they can hold the car
@@ -161,7 +184,9 @@ class Simulator @JvmOverloads constructor(
             clutchEngagement = engagement,
             clutchTorqueNm = clutchTorque,
             wheelForceN = driveForce,
-            maxRollbackM = maxRollback
+            maxRollbackM = maxRollback,
+            wheelSlip = wheelSlip,
+            clutchSlipping = clutchSlipping
         )
     }
 }

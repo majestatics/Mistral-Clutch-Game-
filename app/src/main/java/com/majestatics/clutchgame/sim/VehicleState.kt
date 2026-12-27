@@ -22,7 +22,11 @@ data class VehicleState(
     val clutchTorqueNm: Float = 0f,
     val wheelForceN: Float = 0f,
     /** Deepest roll-back measured from the last near-standstill position. */
-    val maxRollbackM: Float = 0f
+    val maxRollbackM: Float = 0f,
+    /** True when demanded drive force exceeds tyre grip (wheelspin). */
+    val wheelSlip: Boolean = false,
+    /** True while the clutch is connected but slipping (bite-point torque transfer). */
+    val clutchSlipping: Boolean = false
 ) {
     val speedKmh: Float get() = speedMps * 3.6f
 }

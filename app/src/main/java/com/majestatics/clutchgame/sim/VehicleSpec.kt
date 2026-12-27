@@ -23,6 +23,8 @@ data class VehicleSpec(
     /** Pedal position at which the clutch is fully locked (upper bound of the bite zone). */
     val clutchBiteEnd: Float = 0.55f,
     val rollingResistanceCoeff: Float = 0.015f,
+    /** Tyre grip: maximum traction force = tireGripCoeff * normal force. */
+    val tireGripCoeff: Float = 0.5f,
     /** Aerodynamic drag: F = aeroDragCoeff * v^2. */
     val aeroDragCoeff: Float = 0.42f,
     val maxBrakeForceN: Float = 9000f,

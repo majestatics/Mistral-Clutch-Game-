@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,46 +67,41 @@ private val GameColorScheme = darkColorScheme(
 )
 
 /**
- * Portrait layout: the side-view scene occupies the top half, the pedal and gear
- * controls the bottom half. Pedals are vertical sliders — push up to increase.
+ * Portrait layout: status bar, then the side-view scene on the top half, pedal and
+ * gear controls on the bottom half. Pedals are vertical sliders — push up to increase.
  */
 @Composable
-fun ClutchGameApp() {
-    val controller = remember { GameController() }
+fun ClutchGameApp(controller: GameController) {
     val ui = controller.uiState
-
-    DisposableEffect(Unit) {
-        onDispose { controller.dispose() }
-    }
+    var showLevels by remember { mutableStateOf(false) }
+    var showPause by remember { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = GameColorScheme) {
         Column(Modifier.fillMaxSize()) {
+            StatusBar(
+                controller = controller,
+                ui = ui,
+                onLevels = { showLevels = true },
+                onMenu = { showPause = true },
+                modifier = Modifier.fillMaxWidth().padding(8.dp)
+            )
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 AndroidView(
                     factory = { GameSurfaceView(it, controller) },
                     modifier = Modifier.fillMaxSize()
                 )
-                var showLevels by remember { mutableStateOf(false) }
-                var showPause by remember { mutableStateOf(false) }
-                StatusBar(
-                    controller = controller,
-                    ui = ui,
-                    onLevels = { showLevels = true },
-                    onMenu = { showPause = true },
-                    modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
-                )
-                Dialogs(
-                    controller = controller,
-                    ui = ui,
-                    showPause = showPause,
-                    showLevels = showLevels,
-                    onPauseDismiss = { showPause = false },
-                    onLevelsDismiss = { showLevels = false },
-                    onOpenLevels = { showLevels = true }
-                )
             }
             ControlPanel(controller, ui, Modifier.fillMaxWidth().weight(1f))
         }
+        Dialogs(
+            controller = controller,
+            ui = ui,
+            showPause = showPause,
+            showLevels = showLevels,
+            onPauseDismiss = { showPause = false },
+            onLevelsDismiss = { showLevels = false },
+            onOpenLevels = { showLevels = true }
+        )
     }
 }
 
@@ -382,31 +378,39 @@ private fun VerticalPedalSlider(
 
 @Composable
 private fun GearSelector(selected: Gear, onSelect: (Gear) -> Unit, enabled: Boolean) {
-    Row(
+    Column(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             "GEAR",
             color = MutedText,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(end = 8.dp)
+            style = MaterialTheme.typography.labelMedium
         )
-        Gear.selectors.forEach { gear ->
-            val isSelected = gear == selected
-            if (isSelected) {
-                Button(
-                    onClick = { onSelect(gear) },
-                    enabled = enabled,
-                    modifier = Modifier.padding(horizontal = 1.dp)
-                ) { Text(gear.label, fontWeight = FontWeight.Bold) }
-            } else {
-                OutlinedButton(
-                    onClick = { onSelect(gear) },
-                    enabled = enabled,
-                    modifier = Modifier.padding(horizontal = 1.dp)
-                ) { Text(gear.label) }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Gear.selectors.forEach { gear ->
+                val isSelected = gear == selected
+                val buttonModifier = Modifier.padding(horizontal = 1.dp)
+                    .width(36.dp).height(38.dp)
+                if (isSelected) {
+                    Button(
+                        onClick = { onSelect(gear) },
+                        enabled = enabled,
+                        modifier = buttonModifier,
+                        contentPadding = PaddingValues(0.dp)
+                    ) { Text(gear.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge) }
+                } else {
+                    OutlinedButton(
+                        onClick = { onSelect(gear) },
+                        enabled = enabled,
+                        modifier = buttonModifier,
+                        contentPadding = PaddingValues(0.dp)
+                    ) { Text(gear.label, style = MaterialTheme.typography.labelLarge) }
+                }
             }
         }
     }
