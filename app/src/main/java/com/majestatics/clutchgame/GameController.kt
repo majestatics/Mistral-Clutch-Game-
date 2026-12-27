@@ -85,13 +85,10 @@ class GameController {
         evaluator.update(sim.state, dtSeconds)
         if (sim.state.engineStalled && !prevStalled) audio.playStall()
         prevStalled = sim.state.engineStalled
-        val drivetrainLoad = (kotlin.math.abs(sim.state.clutchTorqueNm) / sim.spec.maxClutchTorqueNm +
-            if (sim.state.wheelSlip) 0.3f else 0f).coerceIn(0f, 1f)
         audio.update(
             sim.state.engineRpm,
             inputs.throttle,
-            sim.state.engineStalled,
-            drivetrainLoad
+            sim.state.engineStalled
         )
         if (evaluator.finished && !uiState.finished) audio.playClick()
         publish()
@@ -110,8 +107,15 @@ class GameController {
     }
 
     fun selectGear(gear: Gear) {
-        inputs = inputs.copy(gear = gear)
-        audio.playClick()
+        val changed = sim.shiftGear(gear, inputs.clutchPedal)
+        if (changed) {
+            inputs = inputs.copy(gear = gear)
+            audio.playClick()
+        } else {
+            // Shifted without pressing the clutch: engine stalls.
+            audio.playStall()
+        }
+        publish()
     }
 
     fun restartEngine() {

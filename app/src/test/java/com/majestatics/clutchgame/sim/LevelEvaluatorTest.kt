@@ -86,12 +86,14 @@ class LevelEvaluatorTest {
     }
 
     @Test
-    fun stallCostsOneStar() {
+    fun stallEndsLevel() {
         val evaluator = LevelEvaluator(flatLevel())
         evaluator.update(VehicleState(distanceM = 10f, speedMps = 0f, engineStalled = true), Simulator.FIXED_DT)
         assertEquals(1, evaluator.stallCount)
-        evaluator.update(VehicleState(distanceM = 299.6f, speedMps = 5f), Simulator.FIXED_DT)
-        assertEquals(2, evaluator.stars)
+        assertTrue(evaluator.failed)
+        assertTrue(evaluator.finished)
+        assertEquals("Engine stalled", evaluator.failReason)
+        assertEquals(0, evaluator.stars)
     }
 
     @Test

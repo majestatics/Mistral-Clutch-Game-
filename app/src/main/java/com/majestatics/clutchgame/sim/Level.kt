@@ -86,7 +86,12 @@ class LevelEvaluator(private val level: LevelDefinition) {
         if (finished) return
         elapsedSeconds += dt
 
-        if (state.engineStalled && !prevStalled) stallCount++
+        if (state.engineStalled && !prevStalled) {
+            stallCount++
+            // A stall ends the level immediately.
+            fail("Engine stalled")
+            return
+        }
         prevStalled = state.engineStalled
         maxRollbackM = maxOf(maxRollbackM, state.maxRollbackM)
 

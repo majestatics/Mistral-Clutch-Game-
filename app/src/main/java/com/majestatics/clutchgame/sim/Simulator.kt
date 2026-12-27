@@ -56,6 +56,22 @@ class Simulator @JvmOverloads constructor(
         state = state.copy(engineStalled = false, engineRpm = spec.idleRpm * 1.3f)
     }
 
+    /**
+     * Requests a gear change. Shifting is only possible with the clutch fully pressed
+     * (pedal at/above [VehicleSpec.clutchBiteEnd]); shifting with the clutch released
+     * stalls the engine and is rejected. Returns true when the gear was changed.
+     */
+    fun shiftGear(gear: Gear, clutchPedal: Float): Boolean {
+        if (gear == state.gear) return true
+        val clutchPressed = clutchPedal.coerceIn(0f, 1f) >= spec.clutchBiteEnd
+        if (!clutchPressed && !state.engineStalled) {
+            state = state.copy(engineStalled = true)
+            return false
+        }
+        state = state.copy(gear = gear)
+        return true
+    }
+
     private fun signOf(x: Float): Float = if (x < 0f) -1f else 1f
 
     /** Runs exactly one fixed simulation step. Exposed for unit tests. */
