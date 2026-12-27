@@ -5,7 +5,6 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.majestatics.clutchgame.audio.EngineAudio
 import com.majestatics.clutchgame.sim.DriverInputs
 import com.majestatics.clutchgame.sim.Gear
 import com.majestatics.clutchgame.sim.LevelDefinition
@@ -22,7 +21,7 @@ data class UiState(
     val speedKmh: Float = 0f,
     val rpm: Float = 0f,
     val gearLabel: String = "N",
-    val clutchPedal: Float = 1f,
+    val clutchPedal: Float = 0f,
     val throttle: Float = 0f,
     val brake: Float = 0f,
     val stalled: Boolean = false,
@@ -32,20 +31,18 @@ data class UiState(
     val distanceM: Float = 0f,
     val elapsedSeconds: Float = 0f,
     val paused: Boolean = false,
-    val muted: Boolean = false,
     val finished: Boolean = false,
     val result: LevelResult? = null
 )
 
 /**
- * Owns the simulator, the current level, driver inputs and the audio engine.
+ * Owns the simulator, the current level and driver inputs.
  * Called once per rendered frame from the render thread; [UiState] updates are
- * posted to the main thread for Compose.
+ * posted to the main thread for Compose. Audio has been removed from the MVP.
  */
 class GameController {
 
     val levels: List<LevelDefinition> = LevelFactory.levels
-    val audio = EngineAudio()
 
     var uiState by mutableStateOf(UiState())
         private set
@@ -59,12 +56,10 @@ class GameController {
         private set
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var prevStalled = false
     private var currentLevelIndex = 0
 
     init {
         loadLevel(0)
-        audio.start()
     }
 
     fun loadLevel(index: Int) {
@@ -72,9 +67,8 @@ class GameController {
         val level = levels[currentLevelIndex]
         sim = Simulator(terrain = level.terrain, startDistanceM = level.startDistanceM)
         evaluator = LevelEvaluator(level)
-        // Start each level with the brake engaged and the clutch pressed for safety.
-        inputs = DriverInputs(clutchPedal = 1f, brake = 1f, gear = Gear.NEUTRAL)
-        prevStalled = false
+        // Brake engaged for safety; clutch released, so shifting requires pressing it.
+        inputs = DriverInputs(clutchPedal = 0f, brake = 1f, gear = Gear.NEUTRAL)
         publish()
     }
 
@@ -83,14 +77,6 @@ class GameController {
         if (uiState.paused || uiState.finished) return
         sim.advance(dtSeconds, inputs)
         evaluator.update(sim.state, dtSeconds)
-        if (sim.state.engineStalled && !prevStalled) audio.playStall()
-        prevStalled = sim.state.engineStalled
-        audio.update(
-            sim.state.engineRpm,
-            inputs.throttle,
-            sim.state.engineStalled
-        )
-        if (evaluator.finished && !uiState.finished) audio.playClick()
         publish()
     }
 
@@ -110,26 +96,17 @@ class GameController {
         val changed = sim.shiftGear(gear, inputs.clutchPedal)
         if (changed) {
             inputs = inputs.copy(gear = gear)
-            audio.playClick()
-        } else {
-            // Shifted without pressing the clutch: engine stalls.
-            audio.playStall()
         }
         publish()
     }
 
     fun restartEngine() {
         sim.restartEngine()
-        audio.playStarter()
+        publish()
     }
 
     fun togglePause() {
         publish(paused = !uiState.paused)
-    }
-
-    fun toggleMute() {
-        audio.setMuted(!uiState.muted)
-        publish(muted = !uiState.muted)
     }
 
     fun retryLevel() {
@@ -140,11 +117,7 @@ class GameController {
         loadLevel((currentLevelIndex + 1).coerceAtMost(levels.lastIndex))
     }
 
-    fun dispose() {
-        audio.release()
-    }
-
-    private fun publish(paused: Boolean = uiState.paused, muted: Boolean = uiState.muted) {
+    private fun publish(paused: Boolean = uiState.paused) {
         val level = levels[currentLevelIndex]
         val state = sim.state
         val snapshot = UiState(
@@ -164,7 +137,6 @@ class GameController {
             distanceM = state.distanceM,
             elapsedSeconds = evaluator.elapsedSeconds,
             paused = paused,
-            muted = muted,
             finished = evaluator.finished,
             result = if (evaluator.finished) evaluator.result() else null
         )

@@ -79,7 +79,6 @@ fun ClutchGameApp(controller: GameController) {
     MaterialTheme(colorScheme = GameColorScheme) {
         Column(Modifier.fillMaxSize()) {
             StatusBar(
-                controller = controller,
                 ui = ui,
                 onLevels = { showLevels = true },
                 onMenu = { showPause = true },
@@ -131,9 +130,6 @@ private fun Dialogs(
                 onPauseDismiss()
                 onOpenLevels()
             }) { Text("Level select") }
-            TextButton(modifier = Modifier.fillMaxWidth(), onClick = controller::toggleMute) {
-                Text(if (ui.muted) "Unmute audio" else "Mute audio")
-            }
         }
     }
 
@@ -195,7 +191,6 @@ private fun Dialogs(
 
 @Composable
 private fun StatusBar(
-    controller: GameController,
     ui: UiState,
     onLevels: () -> Unit,
     onMenu: () -> Unit,
@@ -248,9 +243,6 @@ private fun StatusBar(
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = controller::toggleMute, contentPadding = ButtonDefaults.ContentPadding) {
-                        Text(if (ui.muted) "🔇" else "🔊", style = MaterialTheme.typography.labelSmall)
-                    }
                     OutlinedButton(onClick = onLevels, contentPadding = ButtonDefaults.ContentPadding) {
                         Text("Levels", style = MaterialTheme.typography.labelSmall)
                     }

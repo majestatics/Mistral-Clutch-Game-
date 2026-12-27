@@ -14,20 +14,4 @@ class MainActivity : ComponentActivity() {
         controller = GameController()
         setContent { ClutchGameApp(controller) }
     }
-
-    override fun onStart() {
-        super.onStart()
-        if (::controller.isInitialized) controller.audio.start()
-    }
-
-    override fun onStop() {
-        // Screen locked / app backgrounded: stop engine audio immediately.
-        if (::controller.isInitialized) controller.audio.stop()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        if (::controller.isInitialized) controller.dispose()
-        super.onDestroy()
-    }
 }
